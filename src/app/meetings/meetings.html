@@ -1,0 +1,207 @@
+<div class="banner">
+  <img src="https://angular.io/assets/images/logos/angular/angular.png" alt="Company Logo" class="logo">
+  <h1>Asset Management Firm</h1>
+</div>
+
+<!-- Status Overview Section -->
+<div class="status-overview" [class.collapsed]="isStatusCollapsed">
+  <div class="status-overview-header">
+    <h3>📊 Meeting Status</h3>
+    <button class="collapse-btn" (click)="toggleStatusSection()" [attr.aria-expanded]="!isStatusCollapsed">
+      <span class="collapse-icon">{{ isStatusCollapsed ? '▶' : '▼' }}</span>
+    </button>
+  </div>
+
+  <div class="status-content" [class.hidden]="isStatusCollapsed">
+    <div class="status-metrics">
+      <div class="status-metric completed">
+        <div class="status-icon">🟢</div>
+        <div class="status-content">
+          <div class="status-number">{{ statusMetrics.completed }}</div>
+          <div class="status-label">Done</div>
+        </div>
+      </div>
+
+      <div class="status-metric pending">
+        <div class="status-icon">🟡</div>
+        <div class="status-content">
+          <div class="status-number">{{ statusMetrics.pending }}</div>
+          <div class="status-label">Pending</div>
+        </div>
+      </div>
+
+      <div class="status-metric overdue">
+        <div class="status-icon">🔴</div>
+        <div class="status-content">
+          <div class="status-number">{{ statusMetrics.overdue }}</div>
+          <div class="status-label">Overdue</div>
+        </div>
+      </div>
+
+      <div class="status-metric total">
+        <div class="status-icon">📊</div>
+        <div class="status-content">
+          <div class="status-number">{{ statusMetrics.total }}</div>
+          <div class="status-label">Total</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="progress-section">
+      <div class="progress-label">
+        <span>Progress</span>
+        <span class="progress-percentage">{{ statusMetrics.completionPercentage }}%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" [style.width.%]="statusMetrics.completionPercentage"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="meetings-dashboard">
+  <header>
+    <div class="filters">
+      <select>
+        <option value="">All Status</option>
+        <option value="Ballots Received">Ballots Received</option>
+        <option value="Voting Open">Voting Open</option>
+        <option value="Completed">Completed</option>
+        <option value="Pending Review">Pending Review</option>
+      </select>
+      <input type="text" placeholder="Search by Company" />
+      <button>Add New Meeting</button>
+    </div>
+  </header>
+
+  <div class="content-area">
+    <ag-grid-angular
+      [rowData]="meetings"
+      [columnDefs]="columnDefs"
+      [gridOptions]="gridOptions"
+      [pagination]="true"
+      [paginationPageSize]="100"
+      class="ag-theme-alpine"
+      style="width: 100%; height: 100%;">
+    </ag-grid-angular>
+
+    <div class="splitter" *ngIf="showPanel" (mousedown)="startResize($event)"></div>
+
+    <div class="notes-panel" *ngIf="showPanel">
+      <div class="panel-header">
+        <h3>Meeting Notes</h3>
+        <button class="close-btn" (click)="closePanel()">×</button>
+      </div>
+      <div class="panel-content">
+        <div class="tabs">
+          <button class="tab-btn" [class.active]="currentTab === 'notes'" (click)="currentTab = 'notes'">📝 Notes</button>
+          <button class="tab-btn" [class.active]="currentTab === 'documents'" (click)="currentTab = 'documents'">📄 Documents</button>
+          <button class="tab-btn" [class.active]="currentTab === 'attachments'" (click)="currentTab = 'attachments'">📎 Attachments</button>
+        </div>
+        <div class="tab-content">
+          <div *ngIf="currentTab === 'notes'">
+            <div class="notes-header">
+              <select [(ngModel)]="selectedNoteType" class="note-type-select">
+                <option *ngFor="let type of noteTypes" [value]="type">{{ type }}</option>
+              </select>
+              <button class="edit-btn" (click)="isEditing = true" *ngIf="!isEditing">Edit</button>
+            </div>
+            <div *ngIf="!isEditing">
+              <p>{{ selectedMeeting?.notes }}</p>
+            </div>
+            <div *ngIf="isEditing">
+              <textarea [value]="selectedMeeting?.notes" (input)="onNotesInput($event)" rows="10" class="edit-textarea"></textarea>
+              <button class="save-btn" (click)="saveNotes()">Save</button>
+              <button class="cancel-btn" (click)="isEditing = false">Cancel</button>
+            </div>
+          </div>
+          <div *ngIf="currentTab === 'documents'">
+            <div class="documents-header">
+              <h4>Meeting Documents ({{ selectedMeeting?.documents?.length || 0 }})</h4>
+              <div class="document-actions">
+                <button class="download-all-btn" (click)="downloadAllDocuments()" *ngIf="selectedMeeting?.documents?.length">
+                  ⬇️ Download All
+                </button>
+              </div>
+            </div>
+
+            <div class="documents-list" *ngIf="selectedMeeting?.documents?.length; else noDocuments">
+              <div class="document-item" *ngFor="let doc of selectedMeeting!.documents">
+                <div class="document-info">
+                  <div class="document-icon">
+                    <span [class]="getDocumentIcon(doc.type)"></span>
+                  </div>
+                  <div class="document-details">
+                    <div class="document-name">{{ doc.name }}</div>
+                    <div class="document-meta">
+                      <span class="document-size">{{ formatFileSize(doc.size) }}</span>
+                      <span class="document-date">{{ doc.uploadedDate | date:'short' }}</span>
+                      <span class="document-status" [class]="doc.status">{{ doc.status }}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="document-actions">
+                  <button class="preview-btn" (click)="previewDocument(doc)" title="Preview">👁️</button>
+                  <button class="download-btn" (click)="downloadDocument(doc)" title="Download">⬇️</button>
+                </div>
+              </div>
+            </div>
+
+            <ng-template #noDocuments>
+              <div class="no-documents">
+                <p>📄 No standard meeting documents available.</p>
+                <p style="font-size: 0.9em; color: #6c757d; margin-top: 8px;">
+                  Standard documents like proxy statements and agendas will appear here.
+                </p>
+              </div>
+            </ng-template>
+          </div>
+
+          <div *ngIf="currentTab === 'attachments'">
+            <div class="attachments-header">
+              <h4>Attachments ({{ selectedMeeting?.attachments?.length || 0 }})</h4>
+              <div class="attachment-actions">
+                <button class="upload-btn" (click)="uploadAttachment()">
+                  ➕ Upload File
+                </button>
+              </div>
+            </div>
+
+            <div class="attachments-list" *ngIf="selectedMeeting?.attachments?.length; else noAttachments">
+              <div class="attachment-item" *ngFor="let attachment of selectedMeeting!.attachments; let i = index">
+                <div class="attachment-info">
+                  <div class="attachment-icon">📎</div>
+                  <div class="attachment-details">
+                    <div class="attachment-name">{{ attachment }}</div>
+                    <div class="attachment-meta">
+                      <span class="attachment-type">User Upload</span>
+                      <span class="attachment-date">Recently added</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="attachment-actions">
+                  <button class="download-btn" (click)="downloadAttachment(attachment)" title="Download">⬇️</button>
+                  <button class="delete-btn" (click)="deleteAttachment(i)" title="Delete">🗑️</button>
+                </div>
+              </div>
+            </div>
+
+            <ng-template #noAttachments>
+              <div class="no-attachments">
+                <p>📎 No attachments uploaded yet.</p>
+                <p style="font-size: 0.9em; color: #6c757d; margin-top: 8px;">
+                  Upload additional files, notes, or supporting documents here.
+                </p>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Floating Notes Toggle Button -->
+<button class="floating-notes-btn" (click)="togglePanel()" *ngIf="selectedMeeting" title="Toggle Notes Panel">
+  📝
+</button>

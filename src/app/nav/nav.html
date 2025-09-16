@@ -1,0 +1,15 @@
+<div class="nav-container">
+  <button class="hamburger" (click)="toggleSidebar()">☰</button>
+  <div class="sidebar" [class.open]="isOpen">
+    <div class="sidebar-header">
+      <h2>📊 PVA Dashboard</h2>
+      <button class="close-btn" (click)="toggleSidebar()">×</button>
+    </div>
+    <nav class="sidebar-nav">
+      <a routerLink="/" routerLinkActive="active" (click)="toggleSidebar()">🏠 Meetings</a>
+      <a routerLink="/directors" routerLinkActive="active" (click)="toggleSidebar()">👥 Directors</a>
+      <a routerLink="/proposals" routerLinkActive="active" (click)="toggleSidebar()">📄 Proposals</a>
+    </nav>
+  </div>
+  <div class="overlay" *ngIf="isOpen" (click)="toggleSidebar()"></div>
+</div>

@@ -1,0 +1,254 @@
+<div class="banner">
+  <img src="https://angular.io/assets/images/logos/angular/angular.png" alt="Company Logo" class="logo">
+  <h1>Asset Management Firm</h1>
+</div>
+
+<div class="proposals-container">
+
+  <div class="split-screen">
+    <div class="document-panel">
+      <div class="panel-header">
+        <h3>Sample Chevron DEF 14A Document</h3>
+        <div class="document-actions">
+          <button class="download-btn" (click)="downloadDocument(def14aDocument)" *ngIf="def14aDocument" title="Download">⬇️</button>
+        </div>
+      </div>
+      <div class="document-content">
+        <iframe [src]="safePdfUrl" width="100%" height="100%" frameborder="0"></iframe>
+      </div>
+      <ng-template #noDef14a>
+        <div class="no-document">
+          <p>📄 DEF 14A document not available.</p>
+          <p style="font-size: 0.9em; color: #6c757d; margin-top: 8px;">
+            The proxy statement document will appear here for review.
+          </p>
+        </div>
+      </ng-template>
+    </div>
+
+    <div class="splitter-vertical" (mousedown)="startResize($event)"></div>
+
+    <div class="proposals-panel">
+      <div class="panel-header">
+        <div class="panel-header-content">
+          <h3>Chevron Proposals ({{ filteredProposals.length || 0 }})</h3>
+          <button class="directors-btn" (click)="openDirectors()" *ngIf="meeting" title="View Directors">👥 Directors</button>
+        </div>
+      </div>
+      
+      <!-- Search and Filter Section -->
+      <div class="search-filter-section">
+        <div class="search-container">
+          <input 
+            type="text" 
+            placeholder="Search proposals..." 
+            class="search-input" 
+            [(ngModel)]="searchTerm"
+            (input)="onSearchChange()">
+          <span class="search-icon">🔍</span>
+        </div>
+        
+        <div class="filter-container">
+          <select class="filter-select" [(ngModel)]="typeFilter" (change)="onFilterChange()">
+            <option value="">All Types</option>
+            <option value="Board Proposal">Board Proposals</option>
+            <option value="Stockholder Proposal">Shareholder Proposals</option>
+          </select>
+          
+          <select class="filter-select" [(ngModel)]="recommendationFilter" (change)="onFilterChange()">
+            <option value="">All Recommendations</option>
+            <option value="FOR">FOR</option>
+            <option value="AGAINST">AGAINST</option>
+            <option value="ABSTAIN">ABSTAIN</option>
+          </select>
+          
+          <button class="btn-secondary" (click)="clearFilters()" *ngIf="hasActiveFilters()">Clear Filters</button>
+        </div>
+      </div>
+
+      <div class="proposals-content" *ngIf="meeting?.proposals?.length && !isLoading; else loadingState">
+        <div class="proposal-item" *ngFor="let proposal of filteredProposals; let i = index" [class.controversial]="isControversialProposal(proposal)">
+          <div class="proposal-header" (click)="toggleProposal(i)">
+            <div class="proposal-title">
+              <span class="proposal-type" [class.board]="proposal.Type === 'Board Proposal'" [class.shareholder]="proposal.Type === 'Stockholder Proposal'">
+                {{ proposal.Type === 'Board Proposal' ? '🏢' : '👥' }}
+              </span>
+              <span class="proposal-name">{{ getCleanTitle(proposal.Title, proposal.Type) }}</span>
+            </div>
+            <div class="proposal-status">
+              <span class="status-badge" [class]="getRecommendationClass(proposal.BoardRecommendation)">
+                <span class="status-icon">{{ getRecommendationIcon(proposal.BoardRecommendation) }}</span>
+                {{ proposal.BoardRecommendation }}
+              </span>
+            </div>
+          </div>
+          <div class="proposal-content" [class.expanded]="expandedProposal === i">
+            <div class="proposal-description">
+              <div class="summary-header">
+                <strong>Summary:</strong>
+                <button *ngIf="!isEditingField(i, 'summary')" class="edit-field-btn" (click)="startEdit(i, 'summary')" title="Edit Summary">✏️</button>
+                <div *ngIf="isEditingField(i, 'summary')" class="edit-actions">
+                  <button class="btn-primary" (click)="confirmSave(i, 'summary')">Save</button>
+                  <button class="btn-secondary" (click)="confirmCancel(i, 'summary')">Cancel</button>
+                </div>
+              </div>
+              <div *ngIf="!isEditingField(i, 'summary')" class="summary-text editable-field">{{ proposal.Summary }}</div>
+              <textarea *ngIf="isEditingField(i, 'summary')" class="edit-textarea summary-textarea" [(ngModel)]="editValues[i].summary" rows="3" (keyup.escape)="cancelEdit(i, 'summary')"></textarea>
+            </div>
+            <div class="proposal-details">
+              <div class="detail-item">
+                <strong>Proponent:</strong>
+                <div class="field-container">
+                  <span *ngIf="!isEditingField(i, 'proponent')" class="editable-field">{{ proposal.ProponentName }}</span>
+                  <input *ngIf="isEditingField(i, 'proponent')" type="text" class="edit-input" [(ngModel)]="editValues[i].proponent" (keyup.enter)="saveField(i, 'proponent')" (keyup.escape)="cancelEdit(i, 'proponent')">
+                  <button *ngIf="!isEditingField(i, 'proponent')" class="edit-field-btn" (click)="startEdit(i, 'proponent')" title="Edit Proponent">✏️</button>
+                  <div *ngIf="isEditingField(i, 'proponent')" class="edit-actions">
+                    <button class="btn-primary" (click)="confirmSave(i, 'proponent')">Save</button>
+                    <button class="btn-secondary" (click)="confirmCancel(i, 'proponent')">Cancel</button>
+                  </div>
+                </div>
+              </div>
+              <div class="detail-item">
+                <strong>Proponent Rationale:</strong>
+                <div class="field-container">
+                  <div *ngIf="!isEditingField(i, 'proponentRationale')" class="rationale-container">
+                    <div class="rationale-text editable-field" [class.expanded]="expandedRationales[i] && expandedRationales[i]['proponentRationale']">
+                      {{ proposal.ProponentRationale }}
+                    </div>
+                    <button *ngIf="shouldShowReadMore(proposal.ProponentRationale)" class="read-more-btn" (click)="toggleRationale(i, 'proponentRationale')">
+                      {{ (expandedRationales[i] && expandedRationales[i]['proponentRationale']) ? 'Read Less' : 'Read More' }}
+                    </button>
+                  </div>
+                  <textarea *ngIf="isEditingField(i, 'proponentRationale')" class="edit-textarea" [(ngModel)]="editValues[i].proponentRationale" rows="4" (keyup.escape)="cancelEdit(i, 'proponentRationale')"></textarea>
+                  <button *ngIf="!isEditingField(i, 'proponentRationale')" class="edit-field-btn" (click)="startEdit(i, 'proponentRationale')" title="Edit Proponent Rationale">✏️</button>
+                  <div *ngIf="isEditingField(i, 'proponentRationale')" class="edit-actions">
+                    <button class="btn-primary" (click)="confirmSave(i, 'proponentRationale')">Save</button>
+                    <button class="btn-secondary" (click)="confirmCancel(i, 'proponentRationale')">Cancel</button>
+                  </div>
+                </div>
+              </div>
+              <div class="detail-item">
+                <strong>Board Rationale:</strong>
+                <div class="field-container">
+                  <div *ngIf="!isEditingField(i, 'boardRationale')" class="rationale-container">
+                    <div class="rationale-text editable-field" [class.expanded]="expandedRationales[i] && expandedRationales[i]['boardRationale']">
+                      {{ proposal.BoardRationale }}
+                    </div>
+                    <button *ngIf="shouldShowReadMore(proposal.BoardRationale)" class="read-more-btn" (click)="toggleRationale(i, 'boardRationale')">
+                      {{ (expandedRationales[i] && expandedRationales[i]['boardRationale']) ? 'Read Less' : 'Read More' }}
+                    </button>
+                  </div>
+                  <textarea *ngIf="isEditingField(i, 'boardRationale')" class="edit-textarea" [(ngModel)]="editValues[i].boardRationale" rows="4" (keyup.escape)="cancelEdit(i, 'boardRationale')"></textarea>
+                  <button *ngIf="!isEditingField(i, 'boardRationale')" class="edit-field-btn" (click)="startEdit(i, 'boardRationale')" title="Edit Board Rationale">✏️</button>
+                  <div *ngIf="isEditingField(i, 'boardRationale')" class="edit-actions">
+                    <button class="btn-primary" (click)="confirmSave(i, 'boardRationale')">Save</button>
+                    <button class="btn-secondary" (click)="confirmCancel(i, 'boardRationale')">Cancel</button>
+                  </div>
+                </div>
+              </div>
+              <div class="detail-item">
+                <strong>Board Recommendation:</strong>
+                <div class="field-container">
+                  <span *ngIf="!isEditingField(i, 'boardRecommendation')" class="recommendation editable-field" [class]="getRecommendationClass(proposal.BoardRecommendation)">{{ proposal.BoardRecommendation }}</span>
+                  <select *ngIf="isEditingField(i, 'boardRecommendation')" class="edit-select" [(ngModel)]="editValues[i].boardRecommendation">
+                    <option value="FOR">FOR</option>
+                    <option value="AGAINST">AGAINST</option>
+                    <option value="ABSTAIN">ABSTAIN</option>
+                  </select>
+                  <button *ngIf="!isEditingField(i, 'boardRecommendation')" class="edit-field-btn" (click)="startEdit(i, 'boardRecommendation')" title="Edit Board Recommendation">✏️</button>
+                  <div *ngIf="isEditingField(i, 'boardRecommendation')" class="edit-actions">
+                    <button class="btn-primary" (click)="confirmSave(i, 'boardRecommendation')">Save</button>
+                    <button class="btn-secondary" (click)="confirmCancel(i, 'boardRecommendation')">Cancel</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="proposal-actions">
+              <button class="edit-recommendation-btn">Edit Recommendation</button>
+              <button class="view-details-btn">View Full Details</button>
+            </div>
+
+            <!-- Voting Action Bar -->
+            <div class="voting-action-bar" *ngIf="expandedProposal === i">
+              <div class="voting-header">
+                <span class="voting-label">Your Vote</span>
+                <span class="current-vote" *ngIf="getCurrentVote(i)" [class]="getVoteClass(getCurrentVote(i)!)" [innerHTML]="getVoteIcon(getCurrentVote(i)!) + ' ' + getCurrentVote(i)!">
+                </span>
+              </div>
+              <div class="voting-controls">
+                <button 
+                  type="button"
+                  class="vote-btn vote-for" 
+                  [class.selected]="getCurrentVote(i) === 'FOR'"
+                  (click)="castVote(i, 'FOR'); $event.preventDefault(); $event.stopPropagation()">
+                  ✅ FOR
+                </button>
+                <button 
+                  type="button"
+                  class="vote-btn vote-against" 
+                  [class.selected]="getCurrentVote(i) === 'AGAINST'"
+                  (click)="castVote(i, 'AGAINST'); $event.preventDefault(); $event.stopPropagation()">
+                  ❌ AGAINST
+                </button>
+                <button 
+                  type="button"
+                  class="vote-btn vote-abstain" 
+                  [class.selected]="getCurrentVote(i) === 'ABSTAIN'"
+                  (click)="castVote(i, 'ABSTAIN'); $event.preventDefault(); $event.stopPropagation()">
+                  ⚪ ABSTAIN
+                </button>
+                <button 
+                  type="button"
+                  class="vote-btn vote-review" 
+                  [class.selected]="getCurrentVote(i) === 'REVIEW'"
+                  (click)="castVote(i, 'REVIEW'); $event.preventDefault(); $event.stopPropagation()">
+                  👁️ REVIEW
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <ng-template #noProposals>
+        <div class="no-proposals">
+          <p>📋 No proposals available for this meeting.</p>
+          <p style="font-size: 0.9em; color: #6c757d; margin-top: 8px;">
+            Proposals will appear here once the meeting data is processed.
+          </p>
+        </div>
+      </ng-template>
+
+      <ng-template #loadingState>
+        <div class="loading-skeleton">
+          <div class="skeleton-item" *ngFor="let i of [1,2,3]">
+            <div class="skeleton-header">
+              <div class="skeleton skeleton-text"></div>
+              <div class="skeleton skeleton-badge"></div>
+            </div>
+            <div class="skeleton-content">
+              <div class="skeleton skeleton-text"></div>
+              <div class="skeleton skeleton-text short"></div>
+              <div class="skeleton skeleton-button"></div>
+            </div>
+          </div>
+        </div>
+      </ng-template>
+    </div>
+  </div>
+
+  <!-- Confirmation Dialog -->
+  <div class="confirmation-overlay" *ngIf="showConfirmationDialog" (click)="closeConfirmation()">
+    <div class="confirmation-dialog" (click)="$event.stopPropagation()">
+      <div class="confirmation-header">
+        <h4>Confirm Action</h4>
+      </div>
+      <div class="confirmation-body">
+        <p>{{ confirmationMessage }}</p>
+      </div>
+      <div class="confirmation-actions">
+        <button class="btn-secondary" (click)="closeConfirmation()">Cancel</button>
+        <button class="btn-primary" (click)="executeConfirmation()">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>

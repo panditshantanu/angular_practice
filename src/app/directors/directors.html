@@ -1,0 +1,125 @@
+<div class="directors-page">
+  <header class="page-header">
+    <div class="header-content">
+      <div class="title-section">
+        <h1>👥 Directors & Compensation</h1>
+        <p *ngIf="selectedCompany" class="company-subtitle">for: <strong>{{ selectedCompany }}</strong></p>
+      </div>
+      <div class="summary-stats">
+        <div class="stat-card">
+          <span class="stat-icon">👤</span>
+          <div class="stat-info">
+            <div class="stat-number">{{ totalDirectors }}</div>
+            <div class="stat-label">Directors</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">🛡️</span>
+          <div class="stat-info">
+            <div class="stat-number">{{ independentCount }}</div>
+            <div class="stat-label">Independent</div>
+          </div>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">💰</span>
+          <div class="stat-info">
+            <div class="stat-number">${{ totalCompensation.toLocaleString() }}</div>
+            <div class="stat-label">Total Comp</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="filters">
+      <input type="text" placeholder="🔍 Search directors..." />
+      <select>
+        <option>🎭 All Roles</option>
+        <option>👑 CEO</option>
+        <option>🛡️ Independent Director</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="content">
+    <ag-grid-angular
+      [rowData]="filteredDirectors"
+      [columnDefs]="columnDefs"
+      [pagination]="true"
+      [paginationPageSize]="10"
+      class="ag-theme-alpine custom-grid"
+      style="width: 100%; height: calc(100vh - 250px);"
+      (rowClicked)="onRowClicked($event)">
+    </ag-grid-angular>
+  </div>
+
+  <!-- Detail Modal -->
+  <div class="detail-modal" *ngIf="showDetail && selectedDirector">
+    <div class="modal-overlay" (click)="closeDetail()"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="director-avatar">
+          <span class="avatar-icon">👤</span>
+          <div>
+            <h2>{{ selectedDirector.name }}</h2>
+            <p class="role-badge">{{ selectedDirector.role }}</p>
+          </div>
+        </div>
+        <button class="close-btn" (click)="closeDetail()">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-grid">
+          <div class="info-card">
+            <h3>📋 Basic Info</h3>
+            <p><strong>Tenure:</strong> {{ selectedDirector.tenure }} years</p>
+            <p><strong>Age:</strong> {{ selectedDirector.age }}</p>
+            <p><strong>Independent:</strong> <span class="status" [class.independent]="selectedDirector.independence">{{ selectedDirector.independence ? 'Yes' : 'No' }}</span></p>
+            <p><strong>Committees:</strong> {{ selectedDirector.committees.join(', ') }}</p>
+          </div>
+          <div class="info-card">
+            <h3>💰 Compensation</h3>
+            <div class="comp-summary">
+              <div class="total-comp">
+                <span class="comp-amount">${{ selectedDirector.compensation.total.toLocaleString() }}</span>
+                <span class="comp-label">Total</span>
+              </div>
+              <div class="comp-breakdown">
+                <div class="comp-item">
+                  <span>Salary</span>
+                  <span>${{ selectedDirector.compensation.salary.toLocaleString() }}</span>
+                </div>
+                <div class="comp-item">
+                  <span>Bonus</span>
+                  <span>${{ selectedDirector.compensation.bonus.toLocaleString() }}</span>
+                </div>
+                <div class="comp-item">
+                  <span>Stock Awards</span>
+                  <span>${{ selectedDirector.compensation.stockAwards.toLocaleString() }}</span>
+                </div>
+                <div class="comp-item">
+                  <span>Options</span>
+                  <span>${{ selectedDirector.compensation.options.toLocaleString() }}</span>
+                </div>
+                <div class="comp-item">
+                  <span>Perks</span>
+                  <span>${{ selectedDirector.compensation.perks.toLocaleString() }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="bio-section">
+          <h3>📖 Biography</h3>
+          <p>{{ selectedDirector.bio }}</p>
+        </div>
+        <div class="history-section">
+          <h3>📈 Compensation History</h3>
+          <ul class="history-list">
+            <li *ngFor="let item of selectedDirector.compensation.history">
+              <span class="year">{{ item.year }}</span>
+              <span class="amount">${{ item.total.toLocaleString() }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
